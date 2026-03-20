@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Topic {
+  id     Int    @id @default(autoincrement())
+  slug   String @unique
+  name   String
+  nameZh String
+
+  summaries DailySummary[]
+}
+
+model DailySummary {
+  id        Int      @id @default(autoincrement())
+  topicId   Int
+  date      String   // YYYY-MM-DD
+  summaryEn String   // JSON array of summarized articles (English)
+  summaryZh String   // JSON array of summarized articles (Traditional Chinese)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  topic   Topic           @relation(fields: [topicId], references: [id])
+  details ArticleDetail[]
+
+  @@unique([topicId, date])
+  @@index([date])
+}
+
+model ArticleDetail {
+  id             Int      @id @default(autoincrement())
+  dailySummaryId Int
+  rank           Int      // 1-5, matches the article rank in the summary
+  detailEn       String   // Long-form English analysis (1000+ words)
+  detailZh       String   // Long-form Traditional Chinese analysis
+  createdAt      DateTime @default(now())
+
+  dailySummary DailySummary @relation(fields: [dailySummaryId], references: [id])
+
+  @@unique([dailySummaryId, rank])
+}
