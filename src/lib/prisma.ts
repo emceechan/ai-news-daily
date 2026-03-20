@@ -1,20 +1,29 @@
 import { PrismaClient } from "@/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { join } from "path";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
 function createPrismaClient() {
+  // Production: use Turso (cloud SQLite) via libSQL adapter
+  if (process.env.TURSO_DATABASE_URL) {
+    const { PrismaLibSQL } = require("@prisma/adapter-libsql");
+    const { createClient } = require("@libsql/client");
+    const libsql = createClient({
+      url: process.env.TURSO_DATABASE_URL,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+    });
+    return new PrismaClient({ adapter: new PrismaLibSQL(libsql) });
+  }
+
+  // Local dev: use better-sqlite3
+  const { PrismaBetterSqlite3 } = require("@prisma/adapter-better-sqlite3");
+  const { join } = require("path");
   const dbPath = join(process.cwd(), "dev.db");
-  const adapter = new PrismaBetterSqlite3({ url: dbPath });
-  return new PrismaClient({ adapter });
+  return new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: dbPath }) });
 }
 
-// Always create a fresh client after schema changes in dev.
-// For SQLite (better-sqlite3) there is no connection pool, so
-// re-creating the client is cheap and avoids stale-model bugs.
+// In dev, always create fresh client (avoids stale-model bugs after schema changes).
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = createPrismaClient();
 }
